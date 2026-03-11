@@ -3,7 +3,6 @@ name: Build
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   pull_request:
     branches: [main]
 
@@ -48,47 +47,11 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
-          path: |
-            dist/agent-monitor
-            dist/agent-monitor-mcp
+          path: dist/agent-monitor
 
       - name: Upload artifacts (windows)
         if: contains(matrix.os, 'windows')
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
-          path: |
-            dist/agent-monitor.exe
-            dist/agent-monitor-mcp.exe
-
-  release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: artifacts
-
-      - name: Prepare release assets
-        run: |
-          for dir in artifacts/agent-monitor-*; do
-            platform=$(basename "$dir" | sed 's/agent-monitor-//')
-            cd "$dir"
-            if ls *.exe 1>/dev/null 2>&1; then
-              zip "../../agent-monitor-${platform}.zip" agent-monitor.exe agent-monitor-mcp.exe
-            else
-              chmod +x agent-monitor agent-monitor-mcp
-              tar czf "../../agent-monitor-${platform}.tar.gz" agent-monitor agent-monitor-mcp
-            fi
-            cd ../..
-          done
-
-      - uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            *.tar.gz
-            *.zip
-          generate_release_notes: true
+          path: dist/agent-monitor.exe

@@ -56,6 +56,5 @@ async function build(entry: string, outfile: string) {
 }
 
 await build("src/cli.ts", "agent-monitor");
-await build("src/mcp-server.ts", "agent-monitor-mcp");
 
-console.log("Build complete! Executables in dist/");
+console.log("Build complete! Executable in dist/");

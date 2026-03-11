@@ -1,0 +1,191 @@
+name: Release
+
+on:
+  pull_request:
+    branches: [main]
+    types: [closed]
+
+jobs:
+  check-version:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      should_release: ${{ steps.check.outputs.should_release }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Get version from package.json
+        id: version
+        run: |
+          VERSION=$(jq -r .version package.json)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Check if tag already exists
+        id: check
+        run: |
+          if git rev-parse "v${{ steps.version.outputs.version }}" >/dev/null 2>&1; then
+            echo "should_release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_release=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: check-version
+    if: needs.check-version.outputs.should_release == 'true'
+    strategy:
+      matrix:
+        include:
+          - os: macos-latest
+            target: bun-darwin-arm64
+            artifact: agent-monitor-darwin-arm64
+          - os: macos-13
+            target: bun-darwin-x64
+            artifact: agent-monitor-darwin-x64
+          - os: ubuntu-latest
+            target: bun-linux-x64
+            artifact: agent-monitor-linux-x64
+          - os: ubuntu-24.04-arm
+            target: bun-linux-arm64
+            artifact: agent-monitor-linux-arm64
+          - os: windows-latest
+            target: bun-windows-x64
+            artifact: agent-monitor-windows-x64
+          - os: windows-11-arm
+            target: bun-windows-arm64
+            artifact: agent-monitor-windows-arm64
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - run: bun install
+
+      - run: bun run build.ts ${{ matrix.target }}
+
+      - name: Upload artifacts (unix)
+        if: "!contains(matrix.os, 'windows')"
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist/agent-monitor
+
+      - name: Upload artifacts (windows)
+        if: contains(matrix.os, 'windows')
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist/agent-monitor.exe
+
+  release:
+    needs: [check-version, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Prepare release assets
+        run: |
+          for dir in artifacts/agent-monitor-*; do
+            platform=$(basename "$dir" | sed 's/agent-monitor-//')
+            cd "$dir"
+            if ls *.exe 1>/dev/null 2>&1; then
+              zip "../../agent-monitor-${platform}.zip" agent-monitor.exe
+            else
+              chmod +x agent-monitor
+              tar czf "../../agent-monitor-${platform}.tar.gz" agent-monitor
+            fi
+            cd ../..
+          done
+
+      - name: Create tag
+        run: |
+          git tag "${{ needs.check-version.outputs.tag }}"
+          git push origin "${{ needs.check-version.outputs.tag }}"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.check-version.outputs.tag }}
+          name: Agent Monitor ${{ needs.check-version.outputs.tag }}
+          generate_release_notes: true
+          files: |
+            *.tar.gz
+            *.zip
+
+      - name: Generate Homebrew SHA256 sums
+        id: sha
+        run: |
+          echo "darwin_arm64=$(sha256sum agent-monitor-darwin-arm64.tar.gz | awk '{print $1}')" >> "$GITHUB_OUTPUT"
+          echo "darwin_x64=$(sha256sum agent-monitor-darwin-x64.tar.gz | awk '{print $1}')" >> "$GITHUB_OUTPUT"
+          echo "linux_x64=$(sha256sum agent-monitor-linux-x64.tar.gz | awk '{print $1}')" >> "$GITHUB_OUTPUT"
+          echo "linux_arm64=$(sha256sum agent-monitor-linux-arm64.tar.gz | awk '{print $1}')" >> "$GITHUB_OUTPUT"
+
+      - name: Update Homebrew formula
+        run: |
+          VERSION="${{ needs.check-version.outputs.version }}"
+          TAG="${{ needs.check-version.outputs.tag }}"
+          BASE_URL="https://github.com/sergiowero/claude-monitor/releases/download/${TAG}"
+
+          cat > Formula/agent-monitor.rb << FORMULA
+          class AgentMonitor < Formula
+            desc "Monitor all Claude Code activity with SQLite storage and terminal UI"
+            homepage "https://github.com/sergiowero/claude-monitor"
+            version "${VERSION}"
+            license "MIT"
+
+            on_macos do
+              if Hardware::CPU.arm?
+                url "${BASE_URL}/agent-monitor-darwin-arm64.tar.gz"
+                sha256 "${{ steps.sha.outputs.darwin_arm64 }}"
+              else
+                url "${BASE_URL}/agent-monitor-darwin-x64.tar.gz"
+                sha256 "${{ steps.sha.outputs.darwin_x64 }}"
+              end
+            end
+
+            on_linux do
+              if Hardware::CPU.arm?
+                url "${BASE_URL}/agent-monitor-linux-arm64.tar.gz"
+                sha256 "${{ steps.sha.outputs.linux_arm64 }}"
+              else
+                url "${BASE_URL}/agent-monitor-linux-x64.tar.gz"
+                sha256 "${{ steps.sha.outputs.linux_x64 }}"
+              end
+            end
+
+            def install
+              bin.install "agent-monitor"
+            end
+
+            test do
+              assert_match version.to_s, shell_output("#{bin}/agent-monitor --version", 2)
+            end
+          end
+          FORMULA
+
+          # Remove leading whitespace from heredoc
+          sed -i 's/^          //' Formula/agent-monitor.rb
+
+      - name: Commit updated formula
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add Formula/agent-monitor.rb
+          git commit -m "chore: update Homebrew formula for ${{ needs.check-version.outputs.tag }}" || true
+          git push origin HEAD:main

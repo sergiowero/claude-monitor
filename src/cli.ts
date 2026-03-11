@@ -31,14 +31,19 @@ if (command === "serve") {
   const serverUrl = getFlag("server", "http://127.0.0.1:12345");
   const { renderTUI } = await import("./tui/App.js");
   renderTUI(serverUrl);
+} else if (command === "mcp") {
+  const { startMcpServer } = await import("./mcp-server.js");
+  await startMcpServer();
 } else {
   console.log(`agent-monitor — Monitor all Claude Code activity
 
 Usage:
   agent-monitor serve [--port 12345] [--db ./agent-monitor.db]
   agent-monitor tui   [--server http://127.0.0.1:12345]
+  agent-monitor mcp
 
 Commands:
   serve   Start the HTTP server that receives hook events
-  tui     Launch the terminal UI for exploring sessions and events`);
+  tui     Launch the terminal UI for exploring sessions and events
+  mcp     Start the MCP server (stdio transport)`);
 }
