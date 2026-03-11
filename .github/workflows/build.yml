@@ -1,0 +1,94 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: macos-latest
+            target: bun-darwin-arm64
+            artifact: agent-monitor-darwin-arm64
+          - os: macos-13
+            target: bun-darwin-x64
+            artifact: agent-monitor-darwin-x64
+          - os: ubuntu-latest
+            target: bun-linux-x64
+            artifact: agent-monitor-linux-x64
+          - os: ubuntu-24.04-arm
+            target: bun-linux-arm64
+            artifact: agent-monitor-linux-arm64
+          - os: windows-latest
+            target: bun-windows-x64
+            artifact: agent-monitor-windows-x64
+          - os: windows-11-arm
+            target: bun-windows-arm64
+            artifact: agent-monitor-windows-arm64
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - run: bun install
+
+      - run: bun run build.ts ${{ matrix.target }}
+
+      - name: Upload artifacts (unix)
+        if: "!contains(matrix.os, 'windows')"
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            dist/agent-monitor
+            dist/agent-monitor-mcp
+
+      - name: Upload artifacts (windows)
+        if: contains(matrix.os, 'windows')
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            dist/agent-monitor.exe
+            dist/agent-monitor-mcp.exe
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Prepare release assets
+        run: |
+          for dir in artifacts/agent-monitor-*; do
+            platform=$(basename "$dir" | sed 's/agent-monitor-//')
+            cd "$dir"
+            if ls *.exe 1>/dev/null 2>&1; then
+              zip "../../agent-monitor-${platform}.zip" agent-monitor.exe agent-monitor-mcp.exe
+            else
+              chmod +x agent-monitor agent-monitor-mcp
+              tar czf "../../agent-monitor-${platform}.tar.gz" agent-monitor agent-monitor-mcp
+            fi
+            cd ../..
+          done
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            *.tar.gz
+            *.zip
+          generate_release_notes: true

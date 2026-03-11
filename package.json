@@ -1,0 +1,33 @@
+{
+  "name": "agent-monitor",
+  "version": "0.1.0",
+  "description": "Monitor all Claude Code activity — hooks, sessions, tools — with SQLite storage and terminal UI",
+  "author": {
+    "name": "Sergio Sanchez",
+    "email": "sergioj.sanchezr@gmail.com"
+  },
+  "type": "module",
+  "bin": {
+    "agent-monitor": "./src/cli.ts"
+  },
+  "scripts": {
+    "serve": "bun run src/cli.ts serve",
+    "tui": "bun run src/cli.ts tui",
+    "build": "bun run build.ts",
+    "build:darwin-arm64": "bun run build.ts bun-darwin-arm64",
+    "build:darwin-x64": "bun run build.ts bun-darwin-x64",
+    "build:linux-x64": "bun run build.ts bun-linux-x64",
+    "build:linux-arm64": "bun run build.ts bun-linux-arm64",
+    "build:windows-x64": "bun run build.ts bun-windows-x64",
+    "build:windows-arm64": "bun run build.ts bun-windows-arm64"
+  },
+  "dependencies": {
+    "ink": "^5.1.0",
+    "react": "^18.3.1",
+    "@modelcontextprotocol/sdk": "^1.12.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "bun-types": "latest"
+  }
+}

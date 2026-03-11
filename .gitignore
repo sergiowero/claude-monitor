@@ -1,0 +1,25 @@
+node_modules/
+dist/
+
+# SQLite
+*.db
+*.db-wal
+*.db-shm
+
+# Bun
+bun.lock
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+
+# Env
+.env
+.env.*

@@ -1,0 +1,9 @@
+{
+  "agent-monitor": {
+    "command": "bun",
+    "args": ["${CLAUDE_PLUGIN_ROOT}/src/mcp-server.ts"],
+    "env": {
+      "AGENT_MONITOR_DB": "./agent-monitor.db"
+    }
+  }
+}
