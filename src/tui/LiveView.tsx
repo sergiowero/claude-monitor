@@ -22,7 +22,7 @@ const EVENT_COLORS: Record<string, string> = {
 };
 
 interface Props {
-  serverUrl: string;
+  serverUrl?: string;
 }
 
 export function LiveView({ serverUrl }: Props) {
@@ -33,6 +33,8 @@ export function LiveView({ serverUrl }: Props) {
   eventsRef.current = events;
 
   useEffect(() => {
+    if (!serverUrl) return;
+
     let aborted = false;
 
     async function connect() {
@@ -62,7 +64,7 @@ export function LiveView({ serverUrl }: Props) {
               try {
                 const data = JSON.parse(line.slice(6));
                 if (data.connected) continue;
-                const maxEvents = (process.stdout.rows || 24) - 6;
+                const maxEvents = (process.stdout.rows || 24) - 18;
                 setEvents((prev) => [...prev.slice(-maxEvents), data]);
               } catch {}
             }
@@ -80,7 +82,16 @@ export function LiveView({ serverUrl }: Props) {
     return () => { aborted = true; };
   }, [serverUrl]);
 
-  const visibleHeight = (process.stdout.rows || 24) - 6;
+  if (!serverUrl) {
+    return (
+      <Box flexDirection="column" padding={1}>
+        <Text color="yellow">Live view requires the server running:</Text>
+        <Text dimColor>  agent-monitor serve</Text>
+      </Box>
+    );
+  }
+
+  const visibleHeight = (process.stdout.rows || 24) - 18;
   const visible = events.slice(-visibleHeight);
 
   return (

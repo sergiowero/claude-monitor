@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Box, Text, useInput } from "ink";
+import type { DataProvider } from "./data-provider.js";
 import type { Session, HookEvent } from "../types.js";
 
 const EVENT_COLORS: Record<string, string> = {
@@ -15,21 +16,21 @@ const EVENT_COLORS: Record<string, string> = {
 };
 
 interface Props {
-  serverUrl: string;
+  dataProvider: DataProvider;
   session: Session;
   onSelect: (event: HookEvent) => void;
 }
 
-export function EventList({ serverUrl, session, onSelect }: Props) {
+export function EventList({ dataProvider, session, onSelect }: Props) {
   const [events, setEvents] = useState<HookEvent[]>([]);
   const [cursor, setCursor] = useState(0);
 
   useEffect(() => {
-    fetch(`${serverUrl}/sessions/${encodeURIComponent(session.sessionId)}/events`)
-      .then((r) => r.json())
-      .then((e: HookEvent[]) => setEvents(e))
+    dataProvider
+      .getSessionEvents(session.sessionId)
+      .then((e) => setEvents(e))
       .catch(() => {});
-  }, [serverUrl, session.sessionId]);
+  }, [dataProvider, session.sessionId]);
 
   useInput((input, key) => {
     if (key.upArrow) setCursor((c) => Math.max(0, c - 1));
@@ -45,7 +46,7 @@ export function EventList({ serverUrl, session, onSelect }: Props) {
     );
   }
 
-  const visibleHeight = (process.stdout.rows || 24) - 6;
+  const visibleHeight = (process.stdout.rows || 24) - 18;
   const start = Math.max(0, cursor - visibleHeight + 1);
   const visible = events.slice(start, start + visibleHeight);
 

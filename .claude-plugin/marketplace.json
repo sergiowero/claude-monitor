@@ -1,0 +1,15 @@
+{
+  "name": "agent-monitor-marketplace",
+  "owner": {
+    "name": "Sergio Sanchez",
+    "email": "sergioj.sanchezr@gmail.com"
+  },
+  "plugins": [
+    {
+      "name": "agent-monitor",
+      "source": "./",
+      "description": "Monitor all Claude Code activity — hooks, sessions, tools — with SQLite storage and terminal UI",
+      "version": "0.1.0"
+    }
+  ]
+}

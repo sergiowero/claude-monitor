@@ -112,3 +112,8 @@ export async function startMcpServer() {
   const transport = new StdioServerTransport();
   await server.connect(transport);
 }
+
+// Auto-start when run directly (e.g., from Claude Code plugin .mcp.json)
+if (import.meta.main) {
+  await startMcpServer();
+}

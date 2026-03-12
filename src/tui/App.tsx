@@ -4,13 +4,33 @@ import { SessionList } from "./SessionList.js";
 import { EventList } from "./EventList.js";
 import { EventDetail } from "./EventDetail.js";
 import { LiveView } from "./LiveView.js";
+import { DataProvider } from "./data-provider.js";
+import type { StorageAdapter } from "../storage/types.js";
 import type { Session, HookEvent } from "../types.js";
 
 type View = "sessions" | "events" | "detail" | "live";
 
 const TABS = ["sessions", "live"] as const;
 
-function App({ serverUrl }: { serverUrl: string }) {
+const BANNER = `  ██████╗ ██╗       █████╗  ██╗   ██╗ ██████╗  ███████╗
+ ██╔════╝ ██║      ██╔══██╗ ██║   ██║ ██╔══██╗ ██╔════╝
+ ██║      ██║      ███████║ ██║   ██║ ██║  ██║ █████╗
+ ██║      ██║      ██╔══██║ ██║   ██║ ██║  ██║ ██╔══╝
+ ╚██████╗ ███████╗ ██║  ██║ ╚██████╔╝ ██████╔╝ ███████╗
+  ╚═════╝ ╚══════╝ ╚═╝  ╚═╝  ╚═════╝  ╚═════╝  ╚══════╝
+ ███╗   ███╗  ██████╗  ███╗   ██╗ ██╗ ████████╗  ██████╗  ██████╗
+ ████╗ ████║ ██╔═══██╗ ████╗  ██║ ██║ ╚══██╔══╝ ██╔═══██╗ ██╔══██╗
+ ██╔████╔██║ ██║   ██║ ██╔██╗ ██║ ██║    ██║    ██║   ██║ ██████╔╝
+ ██║╚██╔╝██║ ██║   ██║ ██║╚██╗██║ ██║    ██║    ██║   ██║ ██╔══██╗
+ ██║ ╚═╝ ██║ ╚██████╔╝ ██║ ╚████║ ██║    ██║    ╚██████╔╝ ██║  ██║
+ ╚═╝     ╚═╝  ╚═════╝  ╚═╝  ╚═══╝ ╚═╝    ╚═╝     ╚═════╝  ╚═╝  ╚═╝`;
+
+interface AppProps {
+  dataProvider: DataProvider;
+  serverUrl: string;
+}
+
+function App({ dataProvider, serverUrl }: AppProps) {
   const { exit } = useApp();
   const [tab, setTab] = useState<number>(0);
   const [view, setView] = useState<View>("sessions");
@@ -40,8 +60,15 @@ function App({ serverUrl }: { serverUrl: string }) {
     }
   });
 
-  const header = (
-    <Box borderStyle="single" paddingX={1}>
+  const banner = (
+    <Box flexDirection="column" paddingX={1}>
+      <Text color="cyan" bold>{BANNER}</Text>
+      <Text dimColor>                                                          v0.1.0</Text>
+    </Box>
+  );
+
+  const tabs = (
+    <Box paddingX={1}>
       {TABS.map((name, i) => (
         <Box key={name} marginRight={2}>
           <Text bold={tab === i} color={tab === i ? "cyan" : "gray"}>
@@ -56,11 +83,12 @@ function App({ serverUrl }: { serverUrl: string }) {
 
   return (
     <Box flexDirection="column" height={process.stdout.rows || 24}>
-      {header}
+      {banner}
+      {tabs}
       <Box flexGrow={1} flexDirection="column">
         {view === "sessions" && (
           <SessionList
-            serverUrl={serverUrl}
+            dataProvider={dataProvider}
             onSelect={(session) => {
               setSelectedSession(session);
               setView("events");
@@ -69,7 +97,7 @@ function App({ serverUrl }: { serverUrl: string }) {
         )}
         {view === "events" && selectedSession && (
           <EventList
-            serverUrl={serverUrl}
+            dataProvider={dataProvider}
             session={selectedSession}
             onSelect={(event) => {
               setSelectedEvent(event);
@@ -86,6 +114,7 @@ function App({ serverUrl }: { serverUrl: string }) {
   );
 }
 
-export function renderTUI(serverUrl: string) {
-  render(<App serverUrl={serverUrl} />);
+export function renderTUI({ storage, serverUrl }: { storage: StorageAdapter; serverUrl: string }) {
+  const dataProvider = new DataProvider(storage);
+  render(<App dataProvider={dataProvider} serverUrl={serverUrl} />);
 }

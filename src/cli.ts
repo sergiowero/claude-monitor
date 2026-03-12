@@ -28,9 +28,14 @@ if (command === "serve") {
     process.exit(0);
   });
 } else if (command === "tui") {
+  const dbPath = getFlag("db", "./agent-monitor.db");
   const serverUrl = getFlag("server", "http://127.0.0.1:12345");
+
+  const storage = createStorage("sqlite", dbPath);
+  await storage.init();
+
   const { renderTUI } = await import("./tui/App.js");
-  renderTUI(serverUrl);
+  renderTUI({ storage, serverUrl });
 } else if (command === "mcp") {
   const { startMcpServer } = await import("./mcp-server.js");
   await startMcpServer();
@@ -39,7 +44,7 @@ if (command === "serve") {
 
 Usage:
   agent-monitor serve [--port 12345] [--db ./agent-monitor.db]
-  agent-monitor tui   [--server http://127.0.0.1:12345]
+  agent-monitor tui   [--db ./agent-monitor.db] [--server http://127.0.0.1:12345]
   agent-monitor mcp
 
 Commands:
